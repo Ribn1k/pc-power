@@ -1,0 +1,10 @@
+{{define "content"}}
+<h1 class="auth-title">Вход</h1>
+{{with .Data.Error}}<div class="alert alert-error">{{.}}</div>{{end}}
+<form method="post" action="/login" class="form">
+  <label>Логин<input name="login" value="{{.Data.Login}}" autocomplete="username" required autofocus></label>
+  <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+  <button class="btn btn-primary btn-block">Войти</button>
+</form>
+{{if .Data.AllowRegister}}<p class="auth-alt">Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>{{end}}
+{{end}}

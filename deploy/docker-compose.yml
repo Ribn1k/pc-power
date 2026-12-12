@@ -1,0 +1,51 @@
+# PC Power: сайт + Mosquitto.
+#   cp .env.example .env   # заполнить
+#   docker compose up -d --build
+#
+# Снаружи: 8883 (MQTT/TLS для устройств) — напрямую из контейнера,
+# сайт — через nginx на хосте (см. nginx/pcpower.conf), контейнер слушает только 127.0.0.1.
+name: pcpower
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/mosquitto/config/entrypoint.sh"]
+    environment:
+      MQTT_USER: ${MQTT_USER:?задайте MQTT_USER в .env}
+      MQTT_PASS: ${MQTT_PASS:?задайте MQTT_PASS в .env}
+    volumes:
+      - ./mosquitto:/mosquitto/config:ro
+      - ./certs:/mosquitto/certs:ro
+      - mosquitto-data:/mosquitto/data
+    ports:
+      - "8883:8883"
+
+  server:
+    build: ../server
+    image: pcpower-server
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    environment:
+      MQTT_URL: tcp://mosquitto:1883
+      MQTT_USER: ${MQTT_USER}
+      MQTT_PASS: ${MQTT_PASS}
+      MQTT_ROLE: ${MQTT_ROLE:-admin} # сервер сам выдаст этой роли права на pcpower/#
+      SERVER_NAME: ${DOMAIN:?задайте DOMAIN в .env}
+      PUBLIC_BASE_URL: https://${DOMAIN}:8443
+      PUBLIC_MQTT_HOST: ${DOMAIN}
+      PUBLIC_MQTT_PORT: "8883"
+      ADMIN_LOGINS: ${ADMIN_LOGINS:-}
+      ALLOW_REGISTER: ${ALLOW_REGISTER:-1}
+      TRUST_PROXY: "1"              # IP клиента из X-Real-IP от nginx
+      SECURE_COOKIES: "1"           # nginx отдаёт сайт только по HTTPS
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - server-data:/data
+    ports:
+      - "127.0.0.1:${SITE_PORT:-8090}:8080"
+
+volumes:
+  mosquitto-data:   # dynamic-security.json — учётки всех устройств, бэкапить обязательно
+  server-data:      # pcpower.db (аккаунты, устройства, история) и прошивки

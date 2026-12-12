@@ -1,0 +1,23 @@
+{{define "content"}}
+<div class="card narrow">
+  {{if .Data.Code}}
+  <div class="card-title">Код привязки</div>
+  <div class="pair-code" id="pair" data-known="{{range $i, $id := .Data.Known}}{{if $i}},{{end}}{{$id}}{{end}}"
+       data-expires="{{.Data.Expires.Unix}}">{{.Data.Code}}</div>
+  <p class="muted center" id="pair-status">Ждём устройство… код действует {{.Data.Minutes}} минут.</p>
+  {{else}}
+  <div class="card-title">Подключить новое устройство</div>
+  <p>Получите одноразовый код и введите его на устройстве при первой настройке.</p>
+  <form method="post" action="/add"><button class="btn btn-primary">Получить код</button></form>
+  {{end}}
+
+  <ol class="steps">
+    <li>Подключите устройство к питанию (USB).</li>
+    <li>С телефона подключитесь к Wi-Fi сети <b>PCPower-XXXXXX</b> — откроется страница настройки.
+      Если не открылась, зайдите на <code>192.168.4.1</code>.</li>
+    <li>Выберите домашнюю сеть Wi-Fi, введите пароль и код с этой страницы.</li>
+    <li>Через полминуты устройство появится в списке.</li>
+  </ol>
+  <p class="muted">Уже настроенное устройство: короткое нажатие кнопки BOOT снова открывает настройку, удержание 5 секунд сбрасывает её.</p>
+</div>
+{{end}}

@@ -1,0 +1,71 @@
+{{define "page-heading"}}
+<section class="hero" aria-labelledby="dashboard-title">
+  <img class="hero-image" src="/static/controller.jpg" alt="">
+  <div class="hero-copy">
+    <h1 id="dashboard-title">Управление<br>питанием ПК</h1>
+    <p>Включайте компьютеры удалённо и следите за их состоянием.</p>
+    <a class="btn btn-primary" href="/add">{{template "plus"}} Добавить устройство</a>
+  </div>
+</section>
+
+{{end}}
+{{define "content"}}
+<div class="stats" aria-label="Сводка по устройствам">
+  <div class="card stat">
+    <span class="tile-icon">{{template "monitor"}}</span>
+    <div><div class="stat-label">Всего устройств</div><div class="stat-value">{{.Data.Total}}</div></div>
+  </div>
+  <div class="card stat">
+    <span class="tile-icon tile-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 3a4.5 4.5 0 0 1 6 0m-3 4h.01"/></svg></span>
+    <div><div class="stat-label">На связи</div><div class="stat-value" id="st-online">{{.Data.Online}}</div></div>
+  </div>
+  <div class="card stat">
+    <span class="tile-icon tile-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7z"/></svg></span>
+    <div><div class="stat-label">ПК включены</div><div class="stat-value" id="st-on">{{.Data.On}}</div></div>
+  </div>
+</div>
+
+<section aria-labelledby="devices-title">
+  <div class="section-head"><h2 id="devices-title">Мои устройства</h2><span class="count">{{.Data.Total}}</span></div>
+  {{if not .Data.Devices}}
+  <div class="card empty">
+    <span class="tile-icon">{{template "monitor"}}</span>
+    <h3>Устройств пока нет</h3>
+    <p>Подключите контроллер PC Power, чтобы управлять компьютером из кабинета.</p>
+  </div>
+  {{else}}
+  <div class="devices">
+    {{range .Data.Devices}}
+    <article class="card device{{if not .Online}} offline{{end}}" data-dev="{{.ID}}">
+      <div class="device-head">
+        <span class="tile-icon">{{template "monitor"}}</span>
+        <div class="device-identity">
+          <a class="device-name" href="/devices/{{.ID}}" title="История и настройки">{{.Name}} <span aria-hidden="true">↗</span></a>
+          <div class="device-id">{{.ID}}</div>
+        </div>
+        <span class="tag{{if .Online}} is-on{{end}}" data-f="online">{{if .Online}}на связи{{else}}не в сети{{end}}</span>
+      </div>
+      <div class="pc-state" data-f="state" data-state="{{if .Online}}{{.State}}{{else}}unknown{{end}}">
+        <span class="pc-dot"></span>
+        <span class="pc-text">{{if not .Online}}Неизвестно{{else if eq .State "on"}}ПК включён{{else if eq .State "off"}}ПК выключен{{else}}Неизвестно{{end}}</span>
+      </div>
+      <dl class="device-meta device-readings">
+        <div><dt>Прошивка</dt><dd data-f="fw">{{or .FW "—"}}</dd></div>
+        <div><dt>Wi-Fi</dt><dd data-f="rssi">{{rssi .RSSI}}</dd></div>
+      </dl>
+      <div class="device-actions device-actions-row">
+        <form method="post" action="/devices/{{.ID}}/cmd"><input type="hidden" name="back" value="/">
+          <button class="btn btn-success" name="action" value="on">Включить</button></form>
+        <form method="post" action="/devices/{{.ID}}/cmd"><input type="hidden" name="back" value="/">
+          <button class="btn btn-danger" name="action" value="off">Выключить</button></form>
+        <form method="post" action="/devices/{{.ID}}/cmd"><input type="hidden" name="back" value="/">
+          <button class="btn btn-icon" name="action" value="ping" title="Запросить состояние" aria-label="Запросить состояние">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7m1-12v5h-5"/></svg>
+          </button></form>
+      </div>
+    </article>
+    {{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,13 @@
+{{define "content"}}
+<h1 class="auth-title">Регистрация</h1>
+{{with .Data.Error}}<div class="alert alert-error">{{.}}</div>{{end}}
+<form method="post" action="/register" class="form">
+  <label>Логин<input name="login" value="{{.Data.Login}}" autocomplete="username" pattern="[a-zA-Z0-9_.\-]{3,32}" required autofocus>
+    <small>3–32 символа: латиница, цифры, точка, дефис</small></label>
+  <label>Пароль<input name="password" type="password" autocomplete="new-password" minlength="8" required>
+    <small>не короче 8 символов</small></label>
+  <label>Пароль ещё раз<input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>
+  <button class="btn btn-primary btn-block">Создать аккаунт</button>
+</form>
+<p class="auth-alt">Уже есть аккаунт? <a href="/login">Войти</a></p>
+{{end}}

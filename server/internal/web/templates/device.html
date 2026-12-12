@@ -1,0 +1,62 @@
+{{define "content"}}
+{{with .Data.Dev}}
+<p class="crumbs"><a href="/">← Все устройства</a></p>
+<div class="grid-2">
+  <div class="card device{{if not .Online}} offline{{end}}" data-dev="{{.ID}}">
+    <div class="card-title">Управление</div>
+    <div class="device-head">
+      <span class="device-name">{{.Name}}</span>
+      <span class="tag{{if .Online}} is-on{{end}}" data-f="online">{{if .Online}}на связи{{else}}не в сети{{end}}</span>
+    </div>
+    <div class="pc-state pc-state-big" data-f="state" data-state="{{if .Online}}{{.State}}{{else}}unknown{{end}}">
+      <span class="pc-dot"></span>
+      <span class="pc-text">{{if not .Online}}неизвестно{{else if eq .State "on"}}ПК включён{{else if eq .State "off"}}ПК выключен{{else}}неизвестно{{end}}</span>
+    </div>
+    <div class="device-actions">
+      <form method="post" action="/devices/{{.ID}}/cmd"><button class="btn btn-success" name="action" value="on">Включить</button></form>
+      <form method="post" action="/devices/{{.ID}}/cmd"><button class="btn btn-danger" name="action" value="off">Выключить</button></form>
+      <form method="post" action="/devices/{{.ID}}/cmd"><button class="btn" name="action" value="ping">Проверить</button></form>
+    </div>
+    <form method="post" action="/devices/{{.ID}}/cmd" class="mt"
+          data-confirm="Удерживать кнопку питания 6 секунд? Несохранённые данные на ПК пропадут.">
+      <button class="btn btn-danger-ghost btn-sm" name="action" value="force-off">Принудительно выключить (6 с)</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Сведения</div>
+    <dl class="device-meta">
+      <dt>ID</dt><dd><code>{{.ID}}</code></dd>
+      <dt>Прошивка</dt><dd data-f="fw">{{or .FW "—"}}</dd>
+      <dt>Wi-Fi</dt><dd data-f="rssi">{{rssi .RSSI}}</dd>
+      <dt>IP в сети</dt><dd data-f="ip">{{or .IP "—"}}</dd>
+      {{with .OTA}}<dt>Обновление</dt><dd>{{.}}</dd>{{end}}
+    </dl>
+    <form method="post" action="/devices/{{.ID}}/rename" class="form-inline mt">
+      <input name="name" aria-label="Название устройства" value="{{.Name}}" maxlength="40" required>
+      <button class="btn">Переименовать</button>
+    </form>
+    <form method="post" action="/devices/{{.ID}}/delete" class="mt"
+          data-confirm="Удалить устройство из аккаунта? Оно сбросит учётку и перейдёт в режим настройки.">
+      <button class="btn btn-danger-ghost btn-sm">Удалить устройство</button>
+    </form>
+  </div>
+</div>
+{{end}}
+
+<div class="card mt">
+  <div class="card-title">История</div>
+  {{if .Data.Events}}
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Таблица"><table class="table">
+    <thead><tr><th style="width:170px">Время</th><th>Событие</th></tr></thead>
+    <tbody>
+    {{range .Data.Events}}
+      <tr><td class="muted">{{time .TS}}</td><td>{{evIcon .Kind}} {{.Text}}</td></tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  {{else}}
+  <p class="muted">Событий пока нет. Здесь появится, когда ПК включался и выключался, пропадала ли связь и кто отправлял команды.</p>
+  {{end}}
+</div>
+{{end}}

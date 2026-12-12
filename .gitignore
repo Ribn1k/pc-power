@@ -1,0 +1,26 @@
+# Сервер: бинарники и локальные данные разработки
+server/bin/
+server/.dev/
+
+# Деплой: секреты, сертификаты и резервные копии не коммитим
+deploy/.env
+deploy/certs/
+deploy/backups/
+
+# Прошивка
+firmware/.pio/
+firmware/.vscode/*
+!firmware/.vscode/extensions.json
+
+# KiCad: история, автокопии, локальные настройки
+hardware/pcb/.history/
+hardware/pcb/*-backups/
+hardware/pcb/*.zip
+hardware/pcb/*.kicad_prl
+hardware/pcb/fp-info-cache
+
+# Прочее
+*.bak*
+*.log
+.DS_Store
+Thumbs.db

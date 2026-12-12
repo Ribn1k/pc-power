@@ -1,0 +1,50 @@
+{{define "layout"}}<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100f16">
+<title>{{.Title}} · PC Power</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sider">
+    <a class="brand" href="/">{{template "brand"}}</a>
+    <nav class="menu" aria-label="Кабинет">
+      <a href="/" {{if eq .Active "devices"}}class="active" aria-current="page"{{end}}>
+        {{template "monitor"}} Устройства
+      </a>
+      <a href="/add" {{if eq .Active "add"}}class="active" aria-current="page"{{end}}>
+        {{template "plus"}} Добавить
+      </a>
+      <a href="/settings" {{if eq .Active "settings"}}class="active" aria-current="page"{{end}}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>
+        Настройки
+      </a>
+      {{if .User.IsAdmin}}
+      <a href="/admin" aria-label="Администрирование" {{if eq .Active "admin"}}class="active" aria-current="page"{{end}}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 4-3 7-8 9-5-2-8-5-8-9V7zM9 12l2 2 4-4"/></svg>
+        <span class="menu-admin-full">Администрирование</span><span class="menu-admin-short" aria-hidden="true">Админ</span>
+      </a>
+      {{end}}
+    </nav>
+    <div class="sider-foot">
+      <div class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg></div>
+      <span class="whoami" title="{{.User.Login}}">{{.User.Login}}</span>
+      <form method="post" action="/logout">
+        <button class="btn btn-ghost btn-icon" title="Выйти" aria-label="Выйти"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m4-12 4 4-4 4m-5-4h9"/></svg></button>
+      </form>
+    </div>
+  </aside>
+  <main class="content">
+    {{template "page-heading" .}}
+    {{with .Flash}}<div class="alert alert-{{.Kind}}" role="status">{{.Text}}</div>{{end}}
+    {{template "content" .}}
+  </main>
+</div>
+</body>
+</html>{{end}}
+{{define "page-heading"}}<header class="page-head"><h1>{{.Title}}</h1></header>{{end}}

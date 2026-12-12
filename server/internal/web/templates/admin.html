@@ -1,0 +1,49 @@
+{{define "content"}}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Прошивка</div>
+    {{with .Data.Manifest}}
+    <dl class="device-meta">
+      <dt>Опубликована</dt><dd><b>{{.Version}}</b></dd>
+      <dt>Размер</dt><dd>{{.Size}} байт</dd>
+      <dt>MD5</dt><dd><code>{{.MD5}}</code></dd>
+      <dt>Когда</dt><dd>{{time .PublishedAt}}</dd>
+    </dl>
+    {{else}}<p class="muted">Ещё не публиковалась.</p>{{end}}
+    <form method="post" action="/admin/firmware" enctype="multipart/form-data" class="form mt">
+      <label>Новый файл <code>firmware.bin</code><input type="file" name="firmware" accept=".bin" required></label>
+      <button class="btn btn-primary">Опубликовать</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Версии на устройствах</div>
+    <p>Всего: {{len .Data.Devices}}, на связи: {{.Data.Online}}</p>
+    <table class="table">
+      {{range .Data.Versions}}<tr><td>{{.Version}}</td><td class="right">{{.Count}}</td></tr>{{end}}
+    </table>
+    <form method="post" action="/admin/ota" class="mt" data-confirm="Отправить команду обновления всем устройствам на связи?">
+      <button class="btn">Обновить все устройства на связи</button>
+    </form>
+  </div>
+</div>
+
+<div class="card mt">
+  <div class="card-title">Все устройства</div>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Таблица"><table class="table">
+    <thead><tr><th>Название</th><th>ID</th><th>Владелец</th><th>Связь</th><th>Прошивка</th><th>Обновление</th><th></th></tr></thead>
+    <tbody>
+    {{range .Data.Devices}}
+    <tr>
+      <td>{{.Name}}</td><td><code>{{.ID}}</code></td><td>{{.Owner}}</td>
+      <td>{{if .Online}}<span class="tag tag-green">на связи</span>{{else}}<span class="tag">нет</span>{{end}}</td>
+      <td>{{or .FW "—"}}</td><td class="muted">{{.OTA}}</td>
+      <td class="right">{{if .Online}}
+        <form method="post" action="/admin/ota"><input type="hidden" name="device" value="{{.ID}}">
+          <button class="btn btn-sm">OTA</button></form>{{end}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+</div>
+{{end}}

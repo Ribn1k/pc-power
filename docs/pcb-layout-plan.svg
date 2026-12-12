@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="680" viewBox="0 0 900 680" font-family="Consolas, monospace">
+  <rect width="900" height="680" fill="#0d1520"/>
+
+  <text x="325" y="35" fill="#ff7b72" font-size="15" text-anchor="middle">↑ дальше антенна ESP — шилд туда не заходит</text>
+  <text x="325" y="610" fill="#ff7b72" font-size="15" text-anchor="middle">↓ USB-C у ESP — шилд ниже пина 1 J1 максимум на 1.5–2 мм</text>
+
+  <!-- board -->
+  <rect x="40" y="60" width="570" height="510" rx="6" fill="#122030" stroke="#e6db74" stroke-width="3"/>
+  <text x="50" y="555" fill="#5fbf6f" font-size="13">зелёное — GND, красное — сигналы. Всё на F.Cu</text>
+
+  <!-- signal tracks -->
+  <g stroke="#e05555" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- transistor: J2.1 (SW+) - C ; B - base node - R1 - J1.5 (GPIO19) -->
+    <path d="M130 180 H180 V190 H230"/>
+    <path d="M290 212 H400"/>
+    <path d="M460 212 H490 V180 H520"/>
+    <path d="M340 212 V170"/>
+    <!-- divider: J2.2 (PLED+) - R4 - node - J1.4 (GPIO20) -->
+    <path d="M130 256 H200"/><path d="M260 256 H520"/>
+    <path d="M370 256 V290"/>
+  </g>
+
+  <!-- GND tracks -->
+  <g stroke="#3fd16b" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- top: E + R2 -> top edge -> right of J1 -> J1.2 -->
+    <path d="M290 168 V90 H585 V408 H520"/>
+    <path d="M340 115 V90"/>
+    <!-- lower: J2.3 - J2.4 - R3 - J1.2 -->
+    <path d="M130 332 V408 H520"/>
+    <path d="M370 345 V408"/>
+  </g>
+
+  <!-- resistors (0805) -->
+  <g fill="#c7cdd4" stroke="#222" stroke-width="2">
+    <rect x="327" y="115" width="28" height="55"/>
+    <rect x="400" y="198" width="60" height="28"/>
+    <rect x="200" y="242" width="60" height="28"/>
+    <rect x="356" y="290" width="28" height="55"/>
+  </g>
+  <g fill="#e6db74" font-size="15">
+    <text x="362" y="148">R2 10k</text>
+    <text x="405" y="192">R1 2.2k</text>
+    <text x="198" y="236">R4 10k</text>
+    <text x="392" y="322">R3 20k</text>
+  </g>
+  <g fill="#3fd16b" font-size="13">
+    <text x="420" y="82">GND (эмиттер Q1, R2)</text>
+    <text x="200" y="398">GND</text>
+  </g>
+
+  <!-- Q1 SOT-23: C left, E top-right, B bottom-right (как в KiCad) -->
+  <rect x="230" y="160" width="60" height="65" fill="#333" stroke="#c7cdd4" stroke-width="2"/>
+  <text x="243" y="198" fill="#fff" font-size="15">Q1</text>
+  <g fill="#e6db74" font-size="13" font-weight="bold">
+    <text x="214" y="178">C</text><text x="296" y="160">E</text><text x="296" y="238">B</text>
+  </g>
+  <text x="200" y="145" fill="#8b949e" font-size="12">MMBT5551</text>
+
+  <!-- J2 (wires), pin1 top -->
+  <g fill="#d4a017" stroke="#7a5c00" stroke-width="2">
+    <rect x="105" y="155" width="50" height="50"/><circle cx="130" cy="256" r="25"/>
+    <circle cx="130" cy="332" r="25"/><circle cx="130" cy="408" r="25"/>
+  </g>
+  <g fill="#0d1520" font-size="16" text-anchor="middle" font-weight="bold">
+    <text x="130" y="186">1</text><text x="130" y="262">2</text><text x="130" y="338">3</text><text x="130" y="414">4</text>
+  </g>
+  <text x="105" y="145" fill="#e6db74" font-size="16">J2</text>
+  <g fill="#c7cdd4" font-size="14" text-anchor="end">
+    <text x="98" y="185" fill="#ff9e64">PWR_SW+</text><text x="98" y="261" fill="#ff9e64">PLED+</text>
+    <text x="98" y="337">PWR_SW−</text><text x="98" y="413">PLED−</text>
+  </g>
+
+  <!-- J1 (ESP), pin1 bottom -->
+  <g fill="#d4a017" stroke="#7a5c00" stroke-width="2">
+    <circle cx="520" cy="180" r="25"/><circle cx="520" cy="256" r="25"/>
+    <circle cx="520" cy="332" r="25"/><circle cx="520" cy="408" r="25"/><rect x="495" y="459" width="50" height="50"/>
+  </g>
+  <g fill="#0d1520" font-size="16" text-anchor="middle" font-weight="bold">
+    <text x="520" y="186">5</text><text x="520" y="262">4</text><text x="520" y="338">3</text><text x="520" y="414">2</text><text x="520" y="490">1</text>
+  </g>
+  <text x="470" y="530" fill="#e6db74" font-size="16">J1 → ESP32-C6</text>
+  <g font-size="14">
+    <text x="625" y="185" fill="#7ee787">GPIO19 → транзистор</text>
+    <text x="625" y="261" fill="#7ee787">GPIO20 ← сигнал ПК</text>
+    <text x="625" y="337" fill="#8b949e">3V3  ✕ не подключать</text>
+    <text x="625" y="413" fill="#5fbf6f">GND</text>
+    <text x="625" y="489" fill="#8b949e">5V   ✕ не подключать</text>
+  </g>
+
+  <text x="625" y="100" fill="#5fbf6f" font-size="13">GND сверху идёт по краю</text>
+  <text x="625" y="118" fill="#5fbf6f" font-size="13">справа от J1 и заходит</text>
+  <text x="625" y="136" fill="#5fbf6f" font-size="13">в пин 2 (GND ESP)</text>
+
+  <text x="625" y="640" fill="#8b949e" font-size="12">вид сверху на шилд, ESP под ним,</text>
+  <text x="625" y="656" fill="#8b949e" font-size="12">всё на F.Cu, без via</text>
+</svg>

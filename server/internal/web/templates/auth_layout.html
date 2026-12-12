@@ -1,0 +1,22 @@
+{{define "layout"}}<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100f16">
+<title>{{.Title}} · PC Power</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="auth-body">
+<main class="auth-shell">
+  <div class="auth-art">
+    <div class="brand">{{template "brand"}}</div>
+    <p>Питание ПК<br>под контролем</p>
+  </div>
+  <div class="auth-box">
+    {{template "content" .}}
+  </div>
+</main>
+</body>
+</html>{{end}}

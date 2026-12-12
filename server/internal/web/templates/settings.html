@@ -1,0 +1,69 @@
+{{define "content"}}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Telegram</div>
+    <p class="muted">Скоро: привяжите Telegram, чтобы управлять ПК из бота и получать только те уведомления,
+      которые выберете сами (например, только «ПК выключился»).</p>
+    <button class="btn" disabled>Привязать Telegram</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Смена пароля</div>
+    <form method="post" action="/settings/password" class="form">
+      <label>Текущий пароль<input name="old" type="password" autocomplete="current-password" required></label>
+      <label>Новый пароль<input name="new" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Ещё раз<input name="new2" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="btn btn-primary">Сменить</button>
+    </form>
+  </div>
+</div>
+
+<div class="card mt">
+  <div class="card-title">API-токены</div>
+  <p class="muted">Токен даёт доступ к вашим устройствам из скриптов, Home Assistant или AI-агента.
+    Храните его как пароль.</p>
+
+  {{with .Data.NewToken}}
+  <div class="alert alert-ok">
+    Новый токен — скопируйте сейчас, больше он не покажется:
+    <div class="token-box"><code id="new-token">{{.}}</code>
+      <button class="btn btn-sm" type="button" data-copy="#new-token">Копировать</button></div>
+  </div>
+  {{end}}
+
+  {{if .Data.Tokens}}
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Таблица"><table class="table">
+    <thead><tr><th>Название</th><th>Создан</th><th>Последнее использование</th><th></th></tr></thead>
+    <tbody>
+    {{range .Data.Tokens}}
+      <tr>
+        <td>{{.Name}}</td>
+        <td class="muted">{{time .CreatedAt}}</td>
+        <td class="muted">{{if .LastUsedAt.Valid}}{{ago .LastUsedAt.Int64}}{{else}}ни разу{{end}}</td>
+        <td class="right">
+          <form method="post" action="/settings/tokens/{{.ID}}/delete" data-confirm="Удалить токен «{{.Name}}»? Скрипты с ним перестанут работать.">
+            <button class="btn btn-danger-ghost btn-sm">Удалить</button></form>
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  {{end}}
+
+  <form method="post" action="/settings/tokens" class="form-inline mt">
+    <input name="name" aria-label="Название токена" placeholder="Название, например «Claude»" maxlength="40">
+    <button class="btn btn-primary">Создать токен</button>
+  </form>
+
+  <details class="mt">
+    <summary>Как пользоваться API</summary>
+<pre class="code"># список устройств и их состояние
+curl -H "Authorization: Bearer pcp_..." {{.Data.BaseURL}}/api/v1/devices
+
+# включить ПК (также: off, force-off, ping)
+curl -X POST -H "Authorization: Bearer pcp_..." {{.Data.BaseURL}}/api/v1/devices/{{.Data.Example}}/on</pre>
+    <p class="muted">Ответ — JSON: <code>{"ok": true, "message": "...", "device": {...}}</code>.
+      Коды: 202 — команда отправлена, 200 — ПК уже в нужном состоянии, 409 — устройство не в сети.</p>
+  </details>
+</div>
+{{end}}
