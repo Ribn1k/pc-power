@@ -19,7 +19,8 @@ services:
       - ./certs:/mosquitto/certs:ro
       - mosquitto-data:/mosquitto/data
     ports:
-      - "8883:8883"
+      # явно 0.0.0.0: на сервере Docker может по умолчанию публиковать порты только на 127.0.0.1
+      - "0.0.0.0:8883:8883"
 
   server:
     build: ../server
