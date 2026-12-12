@@ -27,16 +27,27 @@ if (tgWait) {
     taken: "Этот Telegram уже привязан к другому аккаунту.",
     expired: "Ссылка устарела. Обновите страницу и начните заново.",
   };
-  const timer = setInterval(async () => {
+  let done = false;
+  const check = async () => {
+    if (done) return;
     try {
       const r = await (await fetch(tgWait.dataset.status, { cache: "no-store" })).json();
-      if (r.state === "done") return location.assign(r.redirect);
+      if (r.state === "done") {
+        done = true;
+        return location.assign(r.redirect);
+      }
       if (messages[r.state]) {
+        done = true;
         clearInterval(timer);
         status.textContent = messages[r.state];
       }
     } catch {}
-  }, 2000);
+  };
+  const timer = setInterval(check, 2000);
+  // На телефоне вкладка в фоне «спит», пока вы в Telegram, — проверяем сразу при возврате
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") check();
+  });
 }
 
 function rssiLabel(v) {
