@@ -1,12 +1,12 @@
 #include <Arduino.h>
 
 /*
-  PC Power — удалённое включение ПК через Telegram-бота.
+  PC Power — удалённое включение ПК через сайт (pc.ribnik.net) и HTTP API.
   Версия прошивки одна для всех устройств: никаких ключей при прошивке
   вшивать не нужно, каждое устройство регистрируется на сервере само.
 
   Первый запуск:
-    1. Покупатель пишет боту /add и получает 6-значный код.
+    1. Покупатель на сайте нажимает «Добавить» и получает 6-значный код.
     2. ESP32 поднимает точку доступа "PCPower-XXXXXX".
     3. Покупатель выбирает домашний Wi-Fi и вводит код.
     4. ESP32 отправляет код на сервер (HTTPS), получает свои логин/пароль MQTT
@@ -14,7 +14,7 @@
 
   Обновление по воздуху (OTA):
     - раз в сутки и по команде OTA устройство читает
-      <SERVER_URL>/fw/manifest.json (адрес задаётся в разделе "Сервер");
+      <SERVER_URL>/fw/<чип>/manifest.json (адрес задаётся в разделе "Сервер");
     - если там версия новее, скачивает прошивку, сверяет MD5 и перезагружается;
     - новая прошивка должна подключиться к серверу за 5 минут и 3 перезагрузки,
       иначе устройство само откатывается на предыдущую версию.
@@ -57,17 +57,17 @@
 #endif
 #endif
 
-// Версию повышать при каждом выпуске. Бот читает её прямо из .bin по метке FW_TAG.
-#define FW_VERSION "2.3.8"
+// Версию повышать при каждом выпуске. Сервер читает её прямо из .bin по метке FW_TAG.
+#define FW_VERSION "2.4.0"
 const char FW_TAG[] = "PCPWR_FW=" FW_VERSION ";";
 
 // ================= Сервер =================
 // Адрес и порты сервера меняются только здесь.
-// HTTPS_PORT — регистрация и обновления, должен совпадать с HTTP_PORT бота
-// (или с портом nginx, если бот стоит за ним). MQTT_PORT — брокер Mosquitto.
+// HTTPS_PORT — регистрация и обновления (nginx перед сервером PC Power).
+// MQTT_PORT — брокер Mosquitto (TLS).
 // После начала продаж эти значения не меняйте: они зашиты в проданные устройства.
-#define SERVER_HOST "mosquitto.ribnik.net"
-#define HTTPS_PORT  "8443"
+#define SERVER_HOST "pc.ribnik.net"
+#define HTTPS_PORT  "443"
 #define MQTT_PORT   8883
 
 #define SERVER_URL "https://" SERVER_HOST ":" HTTPS_PORT
@@ -78,7 +78,7 @@ static const char*    OTA_MANIFEST_URL  = SERVER_URL "/fw/" CHIP_NAME "/manifest
 static const char*    DEFAULT_MQTT_HOST = SERVER_HOST;
 static const uint16_t DEFAULT_MQTT_PORT = MQTT_PORT;
 static const char*    TOPIC_ROOT        = "pcpower";
-static const char*    BOT_NAME          = "@YourPcPowerBot";   // имя вашего бота
+static const char*    SITE_URL          = "https://" SERVER_HOST;
 
 // ================= Пины =================
 // Задаются для каждой платы в platformio.ini (build_flags -DPWR_PIN=...).
@@ -395,12 +395,13 @@ ProvResult provision(const String& pairCode) {
   int code = http.POST(body);
   String resp = http.getString();
   http.end();
-  Serial.printf("Provision HTTP %d: %s\n", code, resp.c_str());
+  // тело ответа не печатаем: при успехе в нём пароль MQTT
+  Serial.printf("Provision HTTP %d\n", code);
 
   if (code == 403 || code == 400) {
     putDevString("perr", resp.indexOf("key_mismatch") >= 0
                            ? "Устройство уже привязано. Обратитесь в поддержку."
-                           : "Код не подошёл или устарел. Получите новый командой /add.");
+                           : "Код не подошёл или устарел. Получите новый на сайте.");
     return PROV_REJECTED;
   }
   if (code != 200) {
@@ -557,18 +558,18 @@ bool connectAfterPortal(bool portalConnected) {
   return waitWifi(WIFI_BOOT_WAIT_MS);
 }
 
-// Портал первой настройки: Wi-Fi + код из бота
+// Портал первой настройки: Wi-Fi + код с сайта
 void runPairingPortal() {
   WiFiManager wm;
   String apName = "PCPower-" + shortId();
 
-  String hint = "<p>1. Напишите боту <b>" + String(BOT_NAME) + "</b> команду <b>/add</b>.<br>"
-                "2. Выберите вашу сеть Wi-Fi, введите пароль и код из бота.</p>";
+  String hint = "<p>1. На сайте <b>" + String(SITE_URL) + "</b> нажмите «Добавить» и получите код.<br>"
+                "2. Выберите вашу сеть Wi-Fi, введите пароль и код с сайта.</p>";
   String err = takeDevString("perr");
   if (err.length()) hint = "<p style='color:#c00'>" + err + "</p>" + hint;
 
   WiFiManagerParameter hintParam(hint.c_str());
-  WiFiManagerParameter codeParam("pair", "Код из Telegram (6 цифр)", "", 6,
+  WiFiManagerParameter codeParam("pair", "Код с сайта (6 цифр)", "", 6,
                                  "inputmode='numeric' pattern='[0-9]{6}' required");
   wm.addParameter(&hintParam);
   wm.addParameter(&codeParam);
@@ -845,7 +846,7 @@ String downloadAndFlash(const String& url, const String& md5, int size) {
   return "";
 }
 
-// force = true: команда OTA из бота, ставим даже версию, которая раньше откатывалась
+// force = true: команда OTA с сайта, ставим даже версию, которая раньше откатывалась
 void runOta(bool force) {
   lastOtaCheck = millis();
   if (pulseActive || otaPending) return;
@@ -919,7 +920,7 @@ bool mqttConnect() {
         // Новая прошивка не может войти — сначала откатываемся, учётку не трогаем
         rollbackFirmware("auth rejected");
       }
-      // Устройство удалили в боте — возвращаемся в режим привязки (Wi-Fi сохраняется)
+      // Устройство удалили на сайте — возвращаемся в режим привязки (Wi-Fi сохраняется)
       Serial.println("Credentials rejected, back to pairing mode");
       clearCreds();
       ESP.restart();
@@ -946,7 +947,7 @@ void setup() {
   delay(100);
 #endif
   Serial.printf("\nPC Power v%s (%s)\n", FW_VERSION, CHIP_NAME);
-  Serial.println(FW_TAG);  // метка нужна в .bin, по ней бот узнаёт версию
+  Serial.println(FW_TAG);  // метка нужна в .bin, по ней сервер узнаёт версию
 
   checkOtaPendingAtBoot();
   otaStatus = takeDevString("ota_res");

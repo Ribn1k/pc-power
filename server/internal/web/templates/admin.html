@@ -2,14 +2,16 @@
 <div class="grid-2">
   <div class="card">
     <div class="card-title">Прошивка</div>
-    {{with .Data.Manifest}}
+    {{range .Data.Manifests}}
     <dl class="device-meta">
-      <dt>Опубликована</dt><dd><b>{{.Version}}</b></dd>
+      <dt>Чип</dt><dd><b>{{.Chip}}</b></dd>
+      <dt>Версия</dt><dd><b>{{.Version}}</b></dd>
       <dt>Размер</dt><dd>{{.Size}} байт</dd>
       <dt>MD5</dt><dd><code>{{.MD5}}</code></dd>
       <dt>Когда</dt><dd>{{time .PublishedAt}}</dd>
     </dl>
     {{else}}<p class="muted">Ещё не публиковалась.</p>{{end}}
+    <p class="muted">Чип определяется по файлу: прошивка для C3 уйдёт только платам C3.</p>
     <form method="post" action="/admin/firmware" enctype="multipart/form-data" class="form mt">
       <label>Новый файл <code>firmware.bin</code><input type="file" name="firmware" accept=".bin" required></label>
       <button class="btn btn-primary">Опубликовать</button>

@@ -23,6 +23,7 @@ const maxFWSize = 0x1E0000 // раздел приложения в схеме "M
 var fwTagRe = regexp.MustCompile(`PCPWR_FW=(\d+\.\d+\.\d+);`)
 
 type manifest struct {
+	Chip        string `json:"-"`
 	Version     string `json:"version"`
 	URL         string `json:"url"`
 	MD5         string `json:"md5"`
@@ -30,16 +31,43 @@ type manifest struct {
 	PublishedAt int64  `json:"published_at"`
 }
 
-func (s *Server) readManifest() *manifest {
-	b, err := os.ReadFile(filepath.Join(s.cfg.FWDir, "manifest.json"))
+func (s *Server) readManifest(chip string) *manifest {
+	b, err := os.ReadFile(filepath.Join(s.cfg.FWDir, chip, "manifest.json"))
 	if err != nil {
 		return nil
 	}
-	var m manifest
+	m := manifest{Chip: chip}
 	if json.Unmarshal(b, &m) != nil {
 		return nil
 	}
 	return &m
+}
+
+// manifests — опубликованные прошивки по всем чипам.
+func (s *Server) manifests() []*manifest {
+	dirs, _ := os.ReadDir(s.cfg.FWDir)
+	var list []*manifest
+	for _, d := range dirs {
+		if d.IsDir() && fwChipRe.MatchString(d.Name()) {
+			if m := s.readManifest(d.Name()); m != nil {
+				list = append(list, m)
+			}
+		}
+	}
+	return list
+}
+
+// chipFromImage определяет чип по заголовку образа ESP: байты 12–13 — chip_id
+// (esp_image_header_t в ESP-IDF). Так прошивку для C3 не поставят на WROOM.
+func chipFromImage(data []byte) string {
+	if len(data) < 16 {
+		return ""
+	}
+	id := uint16(data[12]) | uint16(data[13])<<8
+	return map[uint16]string{
+		0: "esp32", 2: "esp32s2", 5: "esp32c3", 9: "esp32s3",
+		12: "esp32c2", 13: "esp32c6", 16: "esp32h2",
+	}[id]
 }
 
 // writeAtomic пишет во временный файл и переименовывает: читатель никогда
@@ -76,10 +104,10 @@ type adminDevice struct {
 }
 
 type adminData struct {
-	Manifest *manifest
-	Devices  []adminDevice
-	Versions []versionCount
-	Online   int
+	Manifests []*manifest
+	Devices   []adminDevice
+	Versions  []versionCount
+	Online    int
 }
 
 type versionCount struct {
@@ -93,7 +121,7 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, err)
 		return
 	}
-	data := adminData{Manifest: s.readManifest()}
+	data := adminData{Manifests: s.manifests()}
 	counts := map[string]int{}
 	owners := map[int64]string{}
 	for _, d := range list {
@@ -151,23 +179,29 @@ func (s *Server) handleFirmwareUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	version := string(m[1])
-	if cur := s.readManifest(); cur != nil && !versionLess(cur.Version, version) {
-		fail(fmt.Sprintf("Версия %s не новее опубликованной %s", version, cur.Version))
+	chip := chipFromImage(data)
+	if chip == "" {
+		fail("Не удалось определить чип по заголовку файла")
+		return
+	}
+	if cur := s.readManifest(chip); cur != nil && !versionLess(cur.Version, version) {
+		fail(fmt.Sprintf("Версия %s для %s не новее опубликованной %s", version, chip, cur.Version))
 		return
 	}
 
-	if err := os.MkdirAll(s.cfg.FWDir, 0o755); err != nil {
+	dir := filepath.Join(s.cfg.FWDir, chip)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		s.serverError(w, err)
 		return
 	}
 	name := "pc_power-" + version + ".bin"
-	if err := writeAtomic(filepath.Join(s.cfg.FWDir, name), data); err != nil {
+	if err := writeAtomic(filepath.Join(dir, name), data); err != nil {
 		s.serverError(w, err)
 		return
 	}
 	sum := md5.Sum(data)
 	man := manifest{
-		Version: version, URL: s.cfg.PublicBaseURL + "/fw/" + name,
+		Version: version, URL: s.cfg.PublicBaseURL + "/fw/" + chip + "/" + name,
 		MD5: hex.EncodeToString(sum[:]), Size: len(data), PublishedAt: time.Now().Unix(),
 	}
 	var buf bytes.Buffer
@@ -175,17 +209,17 @@ func (s *Server) handleFirmwareUpload(w http.ResponseWriter, r *http.Request) {
 	enc.SetIndent("", "  ")
 	enc.Encode(man)
 	// манифест пишется последним: устройство не увидит версию, пока файл не готов
-	if err := writeAtomic(filepath.Join(s.cfg.FWDir, "manifest.json"), buf.Bytes()); err != nil {
+	if err := writeAtomic(filepath.Join(dir, "manifest.json"), buf.Bytes()); err != nil {
 		s.serverError(w, err)
 		return
 	}
-	slog.Info("firmware published", "version", version, "by", userFrom(r).Login)
-	s.redirect(w, r, "/admin", "ok", fmt.Sprintf("Прошивка %s опубликована (%d КБ). Устройства обновятся в течение суток или по кнопке.", version, len(data)/1024))
+	slog.Info("firmware published", "version", version, "chip", chip, "by", userFrom(r).Login)
+	s.redirect(w, r, "/admin", "ok", fmt.Sprintf("Прошивка %s для %s опубликована (%d КБ). Устройства обновятся в течение суток или по кнопке.", version, chip, len(data)/1024))
 }
 
 // handleOTA: device=<id> — обновить одно, пусто — все устройства в сети.
 func (s *Server) handleOTA(w http.ResponseWriter, r *http.Request) {
-	if s.readManifest() == nil {
+	if len(s.manifests()) == 0 {
 		s.redirect(w, r, "/admin", "error", "Прошивка ещё не опубликована")
 		return
 	}

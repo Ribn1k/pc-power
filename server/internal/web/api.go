@@ -117,18 +117,24 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 
 // ================= Файлы прошивки =================
 
-var fwFileRe = regexp.MustCompile(`^(manifest\.json|pc_power-\d+\.\d+\.\d+\.bin)$`)
+// У каждого чипа своя папка: /fw/esp32c3/manifest.json, /fw/esp32c3/pc_power-2.4.0.bin.
+// Прошивка запрашивает манифест своего чипа (CONFIG_IDF_TARGET).
+var (
+	fwChipRe = regexp.MustCompile(`^esp32[a-z0-9]*$`)
+	fwFileRe = regexp.MustCompile(`^(manifest\.json|pc_power-\d+\.\d+\.\d+\.bin)$`)
+)
 
 func (s *Server) handleFirmwareFile(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("file")
-	if !fwFileRe.MatchString(name) { // только известные имена — никаких ../
+	chip, name := r.PathValue("chip"), r.PathValue("file")
+	// только известные имена — никаких ../
+	if !fwChipRe.MatchString(chip) || !fwFileRe.MatchString(name) {
 		http.NotFound(w, r)
 		return
 	}
 	if name == "manifest.json" {
 		w.Header().Set("Cache-Control", "no-store")
 	}
-	http.ServeFile(w, r, filepath.Join(s.cfg.FWDir, name))
+	http.ServeFile(w, r, filepath.Join(s.cfg.FWDir, chip, name))
 }
 
 // ================= API v1 для скриптов и агентов =================

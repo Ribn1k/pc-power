@@ -34,7 +34,7 @@ services:
       MQTT_PASS: ${MQTT_PASS}
       MQTT_ROLE: ${MQTT_ROLE:-admin} # сервер сам выдаст этой роли права на pcpower/#
       SERVER_NAME: ${DOMAIN:?задайте DOMAIN в .env}
-      PUBLIC_BASE_URL: https://${DOMAIN}:8443
+      PUBLIC_BASE_URL: https://${DOMAIN}   # ссылки на прошивки в манифесте (443 через nginx)
       PUBLIC_MQTT_HOST: ${DOMAIN}
       PUBLIC_MQTT_PORT: "8883"
       ADMIN_LOGINS: ${ADMIN_LOGINS:-}

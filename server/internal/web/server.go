@@ -84,7 +84,7 @@ func (s *Server) routes() {
 	// Для ESP32 и мониторинга
 	m.HandleFunc("GET /health", s.handleHealth)
 	m.HandleFunc("POST /api/provision", s.handleProvision)
-	m.HandleFunc("GET /fw/{file}", s.handleFirmwareFile)
+	m.HandleFunc("GET /fw/{chip}/{file}", s.handleFirmwareFile)
 
 	// HTTP API для скриптов и агентов (Bearer-токен)
 	m.HandleFunc("GET /api/v1/devices", s.api(s.apiDevices))
