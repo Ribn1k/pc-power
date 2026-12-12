@@ -17,6 +17,7 @@ import (
 
 	"pcpower/internal/broker"
 	"pcpower/internal/store"
+	"pcpower/internal/telegram"
 )
 
 // Шаблоны и статика вшиваются в бинарник директивой //go:embed —
@@ -49,6 +50,7 @@ type Server struct {
 	pages  map[string]*template.Template
 	limit  *failLimiter
 	mux    *http.ServeMux
+	tg     *telegram.Bot // nil — Telegram не настроен
 	static http.Handler
 }
 
@@ -97,6 +99,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /register", s.handleRegisterPage)
 	m.HandleFunc("POST /register", s.handleRegister)
 	m.HandleFunc("POST /logout", s.handleLogout)
+	m.HandleFunc("POST /auth/telegram", s.handleTgLogin)
+	m.HandleFunc("GET /auth/telegram/status", s.handleTgStatus)
 
 	// Кабинет (нужна сессия)
 	m.HandleFunc("GET /{$}", s.auth(s.handleDashboard))
@@ -110,6 +114,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /settings", s.auth(s.handleSettings))
 	m.HandleFunc("POST /settings/password", s.auth(s.handlePassword))
 	m.HandleFunc("POST /settings/tokens", s.auth(s.handleTokenCreate))
+	m.HandleFunc("POST /settings/telegram/link", s.auth(s.handleTgLink))
+	m.HandleFunc("POST /settings/telegram/unlink", s.auth(s.handleTgUnlink))
 	m.HandleFunc("POST /settings/tokens/{tid}/delete", s.auth(s.handleTokenDelete))
 
 	// Администратор

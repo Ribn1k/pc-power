@@ -20,6 +20,11 @@ type authForm struct {
 	Login         string
 	Error         string
 	AllowRegister bool
+	Telegram      bool // показать кнопку «Войти через Telegram»
+}
+
+func (s *Server) newAuthForm() authForm {
+	return authForm{AllowRegister: s.cfg.AllowRegister, Telegram: s.tg != nil}
 }
 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
@@ -27,13 +32,14 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	s.render(w, r, "auth_login", page{Title: "Вход", Data: authForm{AllowRegister: s.cfg.AllowRegister}})
+	s.render(w, r, "auth_login", page{Title: "Вход", Data: s.newAuthForm()})
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
 	login := strings.TrimSpace(r.FormValue("login"))
-	form := authForm{Login: login, AllowRegister: s.cfg.AllowRegister}
+	form := s.newAuthForm()
+	form.Login = login
 	fail := func(msg string) {
 		form.Error = msg
 		w.WriteHeader(http.StatusUnauthorized)

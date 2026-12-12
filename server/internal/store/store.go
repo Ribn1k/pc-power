@@ -68,6 +68,16 @@ CREATE TABLE IF NOT EXISTS events (
     text        TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_dev_ts ON events(device_id, ts);
+-- Вход и привязка через Telegram: сайт выдаёт токен, бот его подтверждает.
+CREATE TABLE IF NOT EXISTS tg_auth (
+    token_hash  TEXT PRIMARY KEY,
+    purpose     TEXT NOT NULL,          -- login | link
+    user_id     INTEGER,                -- для link: какой аккаунт привязываем
+    chat_id     INTEGER,                -- заполняет бот после подтверждения
+    tg_name     TEXT NOT NULL DEFAULT '',
+    status      TEXT NOT NULL DEFAULT 'pending',  -- pending | confirmed | cancelled
+    expires_at  INTEGER NOT NULL
+);
 `
 
 type Store struct {
@@ -92,7 +102,26 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
 	return &Store{db: db}, nil
+}
+
+// migrate — изменения схемы для уже существующих баз. CREATE TABLE IF NOT EXISTS
+// не добавляет колонки в старую таблицу, поэтому их добавляем вручную.
+func migrate(db *sql.DB) error {
+	var n int
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'tg_name'`).Scan(&n)
+	if n == 0 {
+		if _, err := db.Exec(`ALTER TABLE users ADD COLUMN tg_name TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+	// один Telegram — один аккаунт
+	_, err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_tg ON users(tg_chat_id) WHERE tg_chat_id IS NOT NULL`)
+	return err
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -130,14 +159,15 @@ type User struct {
 	PassHash  string
 	IsAdmin   bool
 	TgChatID  sql.NullInt64
+	TgName    string // @username или имя в Telegram — для показа в настройках
 	CreatedAt int64
 }
 
-const userCols = "id, login, pass_hash, is_admin, tg_chat_id, created_at"
+const userCols = "id, login, pass_hash, is_admin, tg_chat_id, tg_name, created_at"
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Login, &u.PassHash, &u.IsAdmin, &u.TgChatID, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Login, &u.PassHash, &u.IsAdmin, &u.TgChatID, &u.TgName, &u.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -426,7 +456,79 @@ func (s *Store) Cleanup(keepEvents time.Duration) error {
 	_, err := s.db.Exec(`
 		DELETE FROM events WHERE ts < ?;
 		DELETE FROM sessions WHERE expires_at < ?;
-		DELETE FROM pair_codes WHERE expires_at < ?;`,
-		t-int64(keepEvents.Seconds()), t, t)
+		DELETE FROM pair_codes WHERE expires_at < ?;
+		DELETE FROM tg_auth WHERE expires_at < ?;`,
+		t-int64(keepEvents.Seconds()), t, t, t)
+	return err
+}
+
+// ================= Telegram =================
+
+// ErrTelegramTaken — этот Telegram уже привязан к другому аккаунту.
+var ErrTelegramTaken = errors.New("telegram already linked")
+
+func (s *Store) UserByTelegram(chatID int64) (*User, error) {
+	return scanUser(s.db.QueryRow(`SELECT `+userCols+` FROM users WHERE tg_chat_id = ?`, chatID))
+}
+
+// SetTelegram привязывает Telegram к аккаунту (chatID = 0 — отвязать).
+func (s *Store) SetTelegram(userID, chatID int64, name string) error {
+	if chatID == 0 {
+		_, err := s.db.Exec(`UPDATE users SET tg_chat_id = NULL, tg_name = '' WHERE id = ?`, userID)
+		return err
+	}
+	if u, err := s.UserByTelegram(chatID); err == nil && u.ID != userID {
+		return ErrTelegramTaken
+	}
+	_, err := s.db.Exec(`UPDATE users SET tg_chat_id = ?, tg_name = ? WHERE id = ?`, chatID, name, userID)
+	return err
+}
+
+const TgAuthTTL = 10 * time.Minute
+
+type TgAuth struct {
+	Purpose string // login | link
+	UserID  sql.NullInt64
+	ChatID  sql.NullInt64
+	TgName  string
+	Status  string
+}
+
+// NewTgAuth создаёт запрос на вход/привязку и возвращает токен для ссылки на бота.
+// Токен короткий и только из [0-9a-f]: Telegram пропускает в ?start= до 64 символов.
+func (s *Store) NewTgAuth(purpose string, userID int64) (string, error) {
+	token := RandomToken(16)
+	var uid any
+	if userID != 0 {
+		uid = userID
+	}
+	_, err := s.db.Exec(`INSERT INTO tg_auth (token_hash, purpose, user_id, expires_at) VALUES (?, ?, ?, ?)`,
+		HashToken(token), purpose, uid, time.Now().Add(TgAuthTTL).Unix())
+	return token, err
+}
+
+// GetTgAuth — действующий (не истёкший) запрос.
+func (s *Store) GetTgAuth(token string) (*TgAuth, error) {
+	var a TgAuth
+	err := s.db.QueryRow(`SELECT purpose, user_id, chat_id, tg_name, status FROM tg_auth
+		WHERE token_hash = ? AND expires_at > ?`, HashToken(token), now()).
+		Scan(&a.Purpose, &a.UserID, &a.ChatID, &a.TgName, &a.Status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &a, err
+}
+
+// FinishTgAuth — бот записывает итог: confirmed (с chat_id) или cancelled.
+func (s *Store) FinishTgAuth(token, status string, chatID int64, name string) error {
+	_, err := s.db.Exec(`UPDATE tg_auth SET status = ?, chat_id = ?, tg_name = ?
+		WHERE token_hash = ? AND status = 'pending' AND expires_at > ?`,
+		status, chatID, name, HashToken(token), now())
+	return err
+}
+
+// DeleteTgAuth — запрос использован (сессия выдана), повторно не сработает.
+func (s *Store) DeleteTgAuth(token string) error {
+	_, err := s.db.Exec(`DELETE FROM tg_auth WHERE token_hash = ?`, HashToken(token))
 	return err
 }

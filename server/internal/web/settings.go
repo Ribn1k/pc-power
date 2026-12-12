@@ -12,10 +12,13 @@ import (
 )
 
 type settingsData struct {
-	Tokens   []store.APIToken
-	NewToken string // показывается один раз сразу после создания
-	BaseURL  string
-	Example  string // ID первого устройства для примера curl
+	Telegram    bool   // бот настроен
+	TgName      string // привязанный Telegram, пусто — не привязан
+	HasPassword bool
+	Tokens      []store.APIToken
+	NewToken    string // показывается один раз сразу после создания
+	BaseURL     string
+	Example     string // ID первого устройства для примера curl
 }
 
 func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request, newToken string) {
@@ -25,7 +28,13 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request, newToken s
 		s.serverError(w, err)
 		return
 	}
-	data := settingsData{Tokens: tokens, NewToken: newToken, BaseURL: s.cfg.PublicBaseURL, Example: "pc-xxxxxxxxxxxx"}
+	data := settingsData{Telegram: s.tg != nil, HasPassword: hasPassword(u), Tokens: tokens, NewToken: newToken, BaseURL: s.cfg.PublicBaseURL, Example: "pc-xxxxxxxxxxxx"}
+	if u.TgChatID.Valid {
+		data.TgName = u.TgName
+		if data.TgName == "" {
+			data.TgName = "привязан"
+		}
+	}
 	if list, _ := s.st.UserDevices(u.ID); len(list) > 0 {
 		data.Example = list[0].ID
 	}
@@ -38,7 +47,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r)
-	if bcrypt.CompareHashAndPassword([]byte(u.PassHash), []byte(r.FormValue("old"))) != nil {
+	if hasPassword(u) && bcrypt.CompareHashAndPassword([]byte(u.PassHash), []byte(r.FormValue("old"))) != nil {
 		s.redirect(w, r, "/settings", "error", "Текущий пароль неверный")
 		return
 	}

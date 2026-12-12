@@ -2,15 +2,26 @@
 <div class="grid-2">
   <div class="card">
     <div class="card-title">Telegram</div>
-    <p class="muted">Скоро: привяжите Telegram, чтобы управлять ПК из бота и получать только те уведомления,
-      которые выберете сами (например, только «ПК выключился»).</p>
-    <button class="btn" disabled>Привязать Telegram</button>
+    {{if not .Data.Telegram}}
+    <p class="muted">Telegram-бот на сервере не настроен.</p>
+    {{else if .Data.TgName}}
+    <p>Привязан: <b>{{.Data.TgName}}</b>. Можно входить на сайт через Telegram.</p>
+    <p class="muted">Скоро: кнопки «Включить / Выключить» в боте и уведомления только о выбранных событиях.</p>
+    <form method="post" action="/settings/telegram/unlink" data-confirm="Отвязать Telegram? Входить через него будет нельзя.">
+      <button class="btn btn-danger-ghost btn-sm">Отвязать</button>
+    </form>
+    {{else}}
+    <p class="muted">Привяжите Telegram, чтобы входить на сайт без пароля. Скоро в боте появятся
+      кнопки управления и уведомления.</p>
+    <form method="post" action="/settings/telegram/link"><button class="btn btn-primary">Привязать Telegram</button></form>
+    {{end}}
   </div>
 
   <div class="card">
     <div class="card-title">Смена пароля</div>
     <form method="post" action="/settings/password" class="form">
-      <label>Текущий пароль<input name="old" type="password" autocomplete="current-password" required></label>
+      {{if .Data.HasPassword}}<label>Текущий пароль<input name="old" type="password" autocomplete="current-password" required></label>
+      {{else}}<p class="muted">У аккаунта пока нет пароля — можно задать, чтобы входить и без Telegram.</p>{{end}}
       <label>Новый пароль<input name="new" type="password" autocomplete="new-password" minlength="8" required></label>
       <label>Ещё раз<input name="new2" type="password" autocomplete="new-password" minlength="8" required></label>
       <button class="btn btn-primary">Сменить</button>

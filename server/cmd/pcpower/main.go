@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -22,6 +23,7 @@ import (
 
 	"pcpower/internal/broker"
 	"pcpower/internal/store"
+	"pcpower/internal/telegram"
 	"pcpower/internal/web"
 )
 
@@ -38,6 +40,15 @@ func main() {
 	// поэтому бинарник сам проверяет свой /health и выходит с кодом 0 или 1.
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck())
+	}
+	// "pcpower link-telegram <логин> <telegram id>" — привязать Telegram к аккаунту
+	// вручную (например, администратору сразу после установки).
+	if len(os.Args) > 3 && os.Args[1] == "link-telegram" {
+		if err := linkTelegram(os.Args[2], os.Args[3]); err != nil {
+			slog.Error("link-telegram", "err", err)
+			os.Exit(1)
+		}
+		return
 	}
 	// "pcpower backup <файл>" — копия базы на ходу (для deploy/backup.sh).
 	if len(os.Args) > 2 && os.Args[1] == "backup" {
@@ -126,6 +137,18 @@ func run() error {
 	// Ctrl+C или systemctl stop → аккуратно дожидаемся текущих запросов.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Telegram — по желанию: без токена сайт работает, просто без входа через бота.
+	if token := os.Getenv("TELEGRAM_BOT_TOKEN"); token != "" {
+		bctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		bot, err := telegram.New(bctx, token)
+		cancel()
+		if err != nil {
+			slog.Error("telegram disabled", "err", err)
+		} else {
+			srv.AttachTelegram(ctx, bot)
+		}
+	}
 	errc := make(chan error, 1)
 	go func() {
 		slog.Info("listening", "addr", listen, "tls", useTLS)
@@ -148,6 +171,27 @@ func run() error {
 		}
 		return nil
 	}
+}
+
+func linkTelegram(login, idStr string) error {
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id <= 0 {
+		return errors.New("telegram id должен быть числом")
+	}
+	st, err := store.Open(env("DB_PATH", "/var/lib/pcpower/pcpower-web.db"))
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	u, err := st.UserByLogin(login)
+	if err != nil {
+		return fmt.Errorf("пользователь %q: %w", login, err)
+	}
+	if err := st.SetTelegram(u.ID, id, ""); err != nil {
+		return err
+	}
+	fmt.Printf("Telegram %d привязан к %s\n", id, u.Login)
+	return nil
 }
 
 func backup(dst string) error {

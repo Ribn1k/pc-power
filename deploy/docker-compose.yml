@@ -42,6 +42,7 @@ services:
       TRUST_PROXY: "1"              # IP клиента из X-Real-IP от nginx
       SECURE_COOKIES: "1"           # nginx отдаёт сайт только по HTTPS
       TZ: ${TZ:-Europe/Moscow}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}   # пусто — без входа через Telegram
     volumes:
       - server-data:/data
     ports:

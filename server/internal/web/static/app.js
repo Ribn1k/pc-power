@@ -17,6 +17,28 @@ document.addEventListener("click", (e) => {
   });
 });
 
+// Ожидание подтверждения входа/привязки в Telegram-боте
+const tgWait = document.getElementById("tg-wait");
+if (tgWait) {
+  const status = document.getElementById("tg-status");
+  const messages = {
+    cancelled: "Отменено в боте. Обновите страницу, чтобы попробовать снова.",
+    unlinked: "Этот Telegram не привязан ни к одному аккаунту. Войдите по паролю и привяжите его в настройках.",
+    taken: "Этот Telegram уже привязан к другому аккаунту.",
+    expired: "Ссылка устарела. Обновите страницу и начните заново.",
+  };
+  const timer = setInterval(async () => {
+    try {
+      const r = await (await fetch(tgWait.dataset.status, { cache: "no-store" })).json();
+      if (r.state === "done") return location.assign(r.redirect);
+      if (messages[r.state]) {
+        clearInterval(timer);
+        status.textContent = messages[r.state];
+      }
+    } catch {}
+  }, 2000);
+}
+
 function rssiLabel(v) {
   if (!v) return "—";
   const q = v >= -60 ? "отличный" : v >= -70 ? "хороший" : v >= -80 ? "слабый" : "очень слабый";
